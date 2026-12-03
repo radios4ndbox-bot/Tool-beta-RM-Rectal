@@ -68,25 +68,26 @@ cifrato con AES-GCM a 256 bit, e la chiave passa solo nel QR, nel frammento
 cifrato. Finito l'accesso nessuno dei due conserva la chiave, e aprire il tool
 non contatta la rete: la rete serve solo nel momento dell'accesso.
 
-### Accesso da StructuRad (dentro MRInsight)
+### Accesso StructuRad (su rm.structurad.it/retto/)
 
-Quando il tool è aperto nel riquadro di MRInsight (`https://rm.structurad.it`)
-non chiede il telefono: chi è entrato in MRInsight ha già fatto password e
-secondo fattore.
+MRInsight pubblica una copia del tool su `https://rm.structurad.it/retto/`,
+sulla sua stessa origine (script `tools/aggiorna-retto.mjs` nel repository
+MRInsight). Lì il tool non chiede il telefono: chi è entrato in MRInsight ha
+già fatto password e secondo fattore.
 
-- Il tool manda alla pagina che lo contiene `{ tipo: 'esgar:pronto' }`, un
-  messaggio senza dati. MRInsight risponde con `{ tipo: 'structurad:accesso',
-  app, profilo }`, dove il profilo (id, nome, cognome, titolo) viene dal suo
-  account.
-- Valgono solo i messaggi della pagina che contiene il tool e solo
-  dall'origine `https://rm.structurad.it` (in `ORIGINI`). Con il tool servito
-  da `localhost` valgono anche le pagine `http://localhost:<porta>`, per le
-  prove.
-- L'accesso resta in memoria, non in `localStorage`: sparisce quando si
-  chiude il riquadro, e `{ tipo: 'structurad:esci' }` lo chiude subito.
-- Non è firmato da un telefono, quindi non dà i diritti di amministratore:
+- MRInsight scrive in `localStorage` la sessione del tool (`SESSIONE_KEY`)
+  con `fonte: 'structurad'` e il profilo dell'account; il tool la legge
+  all'avvio e in ogni finestra, anche nuova, e segue i cambiamenti (nome
+  cambiato, uscita) con l'evento `storage`.
+- Scade dopo 1 ora senza attività, al massimo dopo 12 ore; quando scade o
+  quando si esce da MRInsight il caso aperto si chiude e torna l'accesso, con
+  il pulsante «Entra con StructuRad».
+- Vale solo su `https://rm.structurad.it` (`suStructurad()`): altrove
+  (GitHub Pages, file locale, programma per Windows) una sessione così viene
+  ignorata.
+- Non è firmata da un telefono, quindi non dà i diritti di amministratore:
   per scegliere la cartella comune serve ancora l'accesso con il telefono.
-- Aperto da solo, il tool chiede il telefono come prima.
+- Nel pannello del profilo c'è «Torna a MRInsight».
 
 ### Codice dispositivo e amministratore
 

@@ -1316,6 +1316,10 @@ html.vt-passo.indietro::view-transition-new(mg-corpo){animation:mpTorna .32s eas
 .cancello-piede span{font-size:10.5px; line-height:1.5; color:var(--faint);}
 .cancello-senza{border:none; background:transparent; padding:4px 8px; font-family:var(--sans); font-size:12.5px; font-weight:500; color:var(--accent); text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
 .cancello-senza:hover{color:var(--accent-hover);}
+.cancello-sr{display:inline-flex; align-items:center; justify-content:center; margin-top:12px; padding:9px 18px; border-radius:999px; background:var(--accent); color:#fff; font-family:var(--sans); font-size:13px; font-weight:600; text-decoration:none;}
+.cancello-sr:hover{background:var(--accent-hover);}
+.cancello-sr[hidden], .pp-torna[hidden]{display:none;}
+.pp-torna{text-decoration:none; display:inline-flex; align-items:center;}
 
 .mg-blocco h4{margin:0 0 7px; font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);}
 .mg-nota{margin:0 0 8px; font-size:12px; line-height:1.55; color:var(--muted);}
@@ -1545,6 +1549,7 @@ c35 -20 149 -81 253 -138 l189 -102 101 53 c56 29 165 88 244 131 78 43 147
             <div class="pp-azioni">
               <button type="button" class="btn-primary" id="ppArchivio" hidden>Mostra archivio</button>
               <button type="button" class="btn-secondary" id="ppEsci">Esci</button>
+              <a class="btn-secondary pp-torna" id="ppTornaSr" href="/" hidden>Torna a MRInsight</a>
             </div>
             <div class="pp-avviso" id="ppSenzaCodice" hidden>Accesso senza codice dispositivo: esci e accedi di nuovo con il QR.</div>
           </div>
@@ -2932,6 +2937,7 @@ liveUpdate();
       <div class="pp-kicker">StructuRad × ESGAR — RM Retto</div>
       <h1 id="cancelloTitolo">Accedi con il telefono</h1>
       <p>Inquadra il codice: il telefono fa da chiave. La memoria delle frasi e il tuo stile ti seguono su ogni PC.</p>
+      <a class="cancello-sr" id="cancelloStructurad" href="/" hidden>Entra con StructuRad</a>
     </div>
     <div class="cancello-corpo" id="cancelloPosto"></div>
     <div class="cancello-piede">
@@ -6097,6 +6103,8 @@ var qrcode = function() {
 // ============================================================
 const VERSIONE = '2026-10-14 · le tue frasi';
 const SESSIONE_KEY = 'structurad.esgar.sessione';
+/* il tool pubblicato dentro MRInsight, su rm.structurad.it/retto/: lì vale l'accesso StructuRad */
+function suStructurad(){ return location.origin === 'https://rm.structurad.it'; }
 const SESSIONE_ORE = 12;
 const QR_MINUTI = 5;
 const TEL_PUBBLICO = 'https://radios4ndbox-bot.github.io/Tool-beta-RM-Rectal/telefono.html';
@@ -6198,7 +6206,7 @@ let accesso = null;          // { a, chiudi, scade } mentre il QR è a schermo
 function leggiSessione(){
   try {
     const s = JSON.parse(localStorage.getItem(SESSIONE_KEY) || 'null');
-    if (!s || !Canale.profiloValido(s.profilo) || !(s.scade > Date.now())) {
+    if (!s || !Canale.profiloValido(s.profilo) || !(s.scade > Date.now()) || (s.fonte === 'structurad' && !suStructurad())) {
       localStorage.removeItem(SESSIONE_KEY);
       return null;
     }
@@ -6207,13 +6215,15 @@ function leggiSessione(){
 }
 function scriviSessione(s){
   sessione = s;
-  // l'accesso che arriva da StructuRad resta solo in memoria: vale finché
-  // la pagina che contiene il tool lo conferma, e sparisce con il riquadro
-  try { s && s.fonte !== 'structurad' ? localStorage.setItem(SESSIONE_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSIONE_KEY); } catch (_) {}
+  try { s ? localStorage.setItem(SESSIONE_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSIONE_KEY); } catch (_) {}
 }
 /* la sessione scade da sola anche a tool aperto */
 function sessioneValida(){
-  if (sessione && !(sessione.scade > Date.now())) { scriviSessione(null); disegnaProfilo(); }
+  if (sessione && !(sessione.scade > Date.now())) {
+    const daSr = sessione.fonte === 'structurad';
+    scriviSessione(null); disegnaProfilo();
+    if (daSr) setTimeout(fineAccessoStructurad, 0);     // con l'accesso StructuRad il referto si chiude
+  }
   return sessione;
 }
 setInterval(sessioneValida, 60 * 1000);
@@ -6235,7 +6245,7 @@ function disegnaProfilo(){
   const daSr = !!(p && s.fonte === 'structurad');
   $id('ppKicker').textContent = p ? (daSr ? 'Accesso StructuRad' : 'Accesso con il telefono') : 'StructuRad × ESGAR';
   $id('ppChi').textContent = p ? `${saluto()}, ${Canale.nomeCortese(p)}` : 'Accedi con il tuo telefono';
-  $id('ppDet').textContent = p ? (daSr ? `da ${s.dispositivo} · finché resti dentro` : `dal ${s.dispositivo || 'telefono'} · fino alle ${ora(s.scade)}` + (eAdmin() ? ' · amministratore' : '')) : 'il telefono fa da chiave';
+  $id('ppDet').textContent = p ? (daSr ? `da ${s.dispositivo} · esce dopo 1 ora senza attività` : `dal ${s.dispositivo || 'telefono'} · fino alle ${ora(s.scade)}` + (eAdmin() ? ' · amministratore' : '')) : 'il telefono fa da chiave';
   // il codice dispositivo non si mostra: basta sapere se l'accesso è firmato
   $id('ppVersione').textContent = 'versione ' + VERSIONE + (p ? (daSr ? ' · accesso StructuRad' : s.codice ? ' · accesso firmato' : ' · accesso senza firma') : '');
   // una sessione senza codice viene da un accesso fatto con la versione
@@ -6381,49 +6391,49 @@ $id('cancelloSenza').addEventListener('click', () => {
 });
 
 // ============================================================
-// ACCESSO DA STRUCTURAD — il tool dentro MRInsight
+// ACCESSO STRUCTURAD — il tool su rm.structurad.it/retto/
 //
-// Aperto in un riquadro di MRInsight (rm.structurad.it), il tool non chiede
-// il telefono: chi è entrato in MRInsight ha già fatto password e secondo
-// fattore. Il tool annuncia che è pronto (messaggio senza dati) e MRInsight
-// risponde con il profilo: nome, cognome, titolo e un id fisso dell'account.
-// Valgono solo i messaggi della pagina che contiene il tool e solo da
-// un'origine StructuRad. L'accesso resta in memoria (non nel browser),
-// non è firmato da un telefono e quindi non dà i diritti di amministratore.
-// «structurad:esci» lo chiude quando si esce da MRInsight.
+// Pubblicato dentro MRInsight, il tool non chiede il telefono: chi è entrato
+// in MRInsight (password e secondo fattore) trova già l'accesso. MRInsight
+// scrive nel browser la sessione del tool (SESSIONE_KEY, fonte «structurad»)
+// con il profilo dell'account e la toglie quando si esce. Il tool la legge
+// all'avvio e da ogni finestra aperta, anche nuova. Scade dopo 1 ora senza
+// attività (come MRInsight), al massimo dopo 12 ore; non è firmata da un
+// telefono, quindi non dà i diritti di amministratore. Altrove (GitHub Pages,
+// file locale, programma per Windows) questa parte non fa nulla.
 // ============================================================
+function fineAccessoStructurad(){
+  nuovoPaziente();                 // il caso aperto era di chi è uscito
+  statoAccesso('');
+  disegnaProfilo(); disegnaArchivioRow();
+  annunciaSessione();
+  apriCancello();
+}
 (function(){
-  if (window.parent === window) return;
-  const locale = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const ORIGINI = ['https://rm.structurad.it'];
-  const fidata = (o) => ORIGINI.includes(o) || (locale && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o));
-  window.addEventListener('message', async (e) => {
-    if (e.source !== window.parent || !fidata(e.origin)) return;
-    const m = e.data;
-    if (!m || typeof m !== 'object') return;
-    if (m.tipo === 'structurad:accesso' && Canale.profiloValido(m.profilo)) {
-      const p = m.profilo;
-      const stesso = sessione && sessione.fonte === 'structurad' && sessione.profilo.id === p.id
-        && sessione.profilo.nome === p.nome.trim() && sessione.profilo.cognome === p.cognome.trim() && sessione.profilo.titolo === p.titolo;
-      if (stesso) return;
-      chiudiAccesso();
-      scriviSessione({
-        profilo: { id: p.id, nome: p.nome.trim(), cognome: p.cognome.trim(), titolo: p.titolo },
-        dispositivo: String(m.app || 'StructuRad').slice(0, 60),
-        codice: '', fonte: 'structurad',
-        dal: Date.now(), scade: Date.now() + SESSIONE_ORE * 3600 * 1000
-      });
-      chiudiCancello();
-      await dopoAccesso();
-    } else if (m.tipo === 'structurad:esci' && sessione && sessione.fonte === 'structurad') {
-      scriviSessione(null);
-      nuovoPaziente();
-      statoAccesso('');
-      disegnaProfilo(); disegnaArchivioRow();
-      annunciaSessione();
-    }
+  if (!suStructurad()) return;
+  const ORA = 3600 * 1000, MAX = 12 * ORA;
+  $id('cancelloStructurad').hidden = false;
+  $id('ppTornaSr').hidden = false;
+  let ultimo = 0;
+  function rinnova(){
+    const t = Date.now();
+    if (t - ultimo < 30000 || !sessione || sessione.fonte !== 'structurad') return;
+    ultimo = t;
+    const s = leggiSessione();                      // rilette: un'altra finestra può averla cambiata o chiusa
+    if (!s || s.fonte !== 'structurad') return;
+    s.scade = Math.min(s.dal + MAX, t + ORA);
+    scriviSessione(s);
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, rinnova, { passive: true, capture: true }));
+  // MRInsight o un'altra finestra del tool hanno cambiato l'accesso
+  addEventListener('storage', (e) => {
+    if (e.key !== SESSIONE_KEY && e.key !== null) return;
+    const prima = sessione, s = leggiSessione();
+    sessione = s;
+    if (!s) { if (prima) fineAccessoStructurad(); return; }
+    if (!prima || prima.profilo.id !== s.profilo.id) { nuovoPaziente(); chiudiCancello(); annunciaSessione(); }
+    disegnaProfilo();
   });
-  try { window.parent.postMessage({ tipo: 'esgar:pronto' }, '*'); } catch (_) {}
 })();
 
 /* ═══ disegno del codice QR ═══ */
