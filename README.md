@@ -68,6 +68,26 @@ cifrato con AES-GCM a 256 bit, e la chiave passa solo nel QR, nel frammento
 cifrato. Finito l'accesso nessuno dei due conserva la chiave, e aprire il tool
 non contatta la rete: la rete serve solo nel momento dell'accesso.
 
+### Accesso da StructuRad (dentro MRInsight)
+
+Quando il tool è aperto nel riquadro di MRInsight (`https://rm.structurad.it`)
+non chiede il telefono: chi è entrato in MRInsight ha già fatto password e
+secondo fattore.
+
+- Il tool manda alla pagina che lo contiene `{ tipo: 'esgar:pronto' }`, un
+  messaggio senza dati. MRInsight risponde con `{ tipo: 'structurad:accesso',
+  app, profilo }`, dove il profilo (id, nome, cognome, titolo) viene dal suo
+  account.
+- Valgono solo i messaggi della pagina che contiene il tool e solo
+  dall'origine `https://rm.structurad.it` (in `ORIGINI`). Con il tool servito
+  da `localhost` valgono anche le pagine `http://localhost:<porta>`, per le
+  prove.
+- L'accesso resta in memoria, non in `localStorage`: sparisce quando si
+  chiude il riquadro, e `{ tipo: 'structurad:esci' }` lo chiude subito.
+- Non è firmato da un telefono, quindi non dà i diritti di amministratore:
+  per scegliere la cartella comune serve ancora l'accesso con il telefono.
+- Aperto da solo, il tool chiede il telefono come prima.
+
 ### Codice dispositivo e amministratore
 
 Al primo uso il telefono crea una coppia di chiavi ECDSA P-256. La privata non

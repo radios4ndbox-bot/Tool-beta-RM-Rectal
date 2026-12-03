@@ -6207,7 +6207,9 @@ function leggiSessione(){
 }
 function scriviSessione(s){
   sessione = s;
-  try { s ? localStorage.setItem(SESSIONE_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSIONE_KEY); } catch (_) {}
+  // l'accesso che arriva da StructuRad resta solo in memoria: vale finché
+  // la pagina che contiene il tool lo conferma, e sparisce con il riquadro
+  try { s && s.fonte !== 'structurad' ? localStorage.setItem(SESSIONE_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSIONE_KEY); } catch (_) {}
 }
 /* la sessione scade da sola anche a tool aperto */
 function sessioneValida(){
@@ -6230,15 +6232,16 @@ function disegnaProfilo(){
   $id('profiloNome').textContent = p ? Canale.nomeCortese(p) : 'Accedi';
   btn.title = p ? 'Profilo: ' + Canale.nomeCortese(p) : 'Accedi con il telefono';
 
-  $id('ppKicker').textContent = p ? 'Accesso con il telefono' : 'StructuRad × ESGAR';
+  const daSr = !!(p && s.fonte === 'structurad');
+  $id('ppKicker').textContent = p ? (daSr ? 'Accesso StructuRad' : 'Accesso con il telefono') : 'StructuRad × ESGAR';
   $id('ppChi').textContent = p ? `${saluto()}, ${Canale.nomeCortese(p)}` : 'Accedi con il tuo telefono';
-  $id('ppDet').textContent = p ? `dal ${s.dispositivo || 'telefono'} · fino alle ${ora(s.scade)}` + (eAdmin() ? ' · amministratore' : '') : 'il telefono fa da chiave';
+  $id('ppDet').textContent = p ? (daSr ? `da ${s.dispositivo} · finché resti dentro` : `dal ${s.dispositivo || 'telefono'} · fino alle ${ora(s.scade)}` + (eAdmin() ? ' · amministratore' : '')) : 'il telefono fa da chiave';
   // il codice dispositivo non si mostra: basta sapere se l'accesso è firmato
-  $id('ppVersione').textContent = 'versione ' + VERSIONE + (p ? (s.codice ? ' · accesso firmato' : ' · accesso senza firma') : '');
+  $id('ppVersione').textContent = 'versione ' + VERSIONE + (p ? (daSr ? ' · accesso StructuRad' : s.codice ? ' · accesso firmato' : ' · accesso senza firma') : '');
   // una sessione senza codice viene da un accesso fatto con la versione
   // precedente (o da una pagina del telefono non aggiornata): il PC non
   // può riconoscere l'amministratore finché non si rientra
-  $id('ppSenzaCodice').hidden = !(p && !s.codice);
+  $id('ppSenzaCodice').hidden = !(p && !s.codice && !daSr);
 
   $id('ppFuori').hidden = !!p;
   $id('ppDentro').hidden = !p;
@@ -6376,6 +6379,52 @@ $id('cancelloSenza').addEventListener('click', () => {
   chiudiAccesso(); statoAccesso('');
   chiudiCancello(); disegnaProfilo();
 });
+
+// ============================================================
+// ACCESSO DA STRUCTURAD — il tool dentro MRInsight
+//
+// Aperto in un riquadro di MRInsight (rm.structurad.it), il tool non chiede
+// il telefono: chi è entrato in MRInsight ha già fatto password e secondo
+// fattore. Il tool annuncia che è pronto (messaggio senza dati) e MRInsight
+// risponde con il profilo: nome, cognome, titolo e un id fisso dell'account.
+// Valgono solo i messaggi della pagina che contiene il tool e solo da
+// un'origine StructuRad. L'accesso resta in memoria (non nel browser),
+// non è firmato da un telefono e quindi non dà i diritti di amministratore.
+// «structurad:esci» lo chiude quando si esce da MRInsight.
+// ============================================================
+(function(){
+  if (window.parent === window) return;
+  const locale = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const ORIGINI = ['https://rm.structurad.it'];
+  const fidata = (o) => ORIGINI.includes(o) || (locale && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o));
+  window.addEventListener('message', async (e) => {
+    if (e.source !== window.parent || !fidata(e.origin)) return;
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.tipo === 'structurad:accesso' && Canale.profiloValido(m.profilo)) {
+      const p = m.profilo;
+      const stesso = sessione && sessione.fonte === 'structurad' && sessione.profilo.id === p.id
+        && sessione.profilo.nome === p.nome.trim() && sessione.profilo.cognome === p.cognome.trim() && sessione.profilo.titolo === p.titolo;
+      if (stesso) return;
+      chiudiAccesso();
+      scriviSessione({
+        profilo: { id: p.id, nome: p.nome.trim(), cognome: p.cognome.trim(), titolo: p.titolo },
+        dispositivo: String(m.app || 'StructuRad').slice(0, 60),
+        codice: '', fonte: 'structurad',
+        dal: Date.now(), scade: Date.now() + SESSIONE_ORE * 3600 * 1000
+      });
+      chiudiCancello();
+      await dopoAccesso();
+    } else if (m.tipo === 'structurad:esci' && sessione && sessione.fonte === 'structurad') {
+      scriviSessione(null);
+      nuovoPaziente();
+      statoAccesso('');
+      disegnaProfilo(); disegnaArchivioRow();
+      annunciaSessione();
+    }
+  });
+  try { window.parent.postMessage({ tipo: 'esgar:pronto' }, '*'); } catch (_) {}
+})();
 
 /* ═══ disegno del codice QR ═══ */
 function disegnaQR(canvas, testo){
