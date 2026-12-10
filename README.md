@@ -79,9 +79,12 @@ già fatto password e secondo fattore.
   con `fonte: 'structurad'` e il profilo dell'account; il tool la legge
   all'avvio e in ogni finestra, anche nuova, e segue i cambiamenti (nome
   cambiato, uscita) con l'evento `storage`.
-- Scade dopo 1 ora senza attività, al massimo dopo 12 ore; quando scade o
-  quando si esce da MRInsight il caso aperto si chiude e torna l'accesso, con
-  il pulsante «Entra con StructuRad».
+- Vale finché è attivo l'accesso unificato StructuRad (cookie
+  `structurad-auth.N` del dominio, condivisi da MRInsight e CTomos), al massimo
+  12 ore; nessun limite di inattività. Quando scade, o quando si esce da un
+  hub StructuRad (anche da CTomos: il tool lo nota tornando in primo piano o
+  entro 15 secondi), il caso aperto si chiude e torna l'accesso, con il
+  pulsante «Entra con StructuRad».
 - Vale solo su `https://rm.structurad.it` (`suStructurad()`): altrove
   (GitHub Pages, file locale, programma per Windows) una sessione così viene
   ignorata.
